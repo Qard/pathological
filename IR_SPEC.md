@@ -252,3 +252,5 @@ All test vectors below are verified by `spec/plan_spec.cr`.
       40 01 01
         10 01 01 06 63 6f 75 70 6f 6e
   ```
+
+Machine-readable conformance vectors covering valid canonical encodings and malformed/hostile payloads are maintained in [spec/ir_vectors.json](spec/ir_vectors.json).

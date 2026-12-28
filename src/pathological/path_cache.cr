@@ -1263,14 +1263,14 @@ module Pathological
           i &+= 1
         end
         return {0, 0, 0, 0_u8} if depth != 0 || in_str
-        return finish_complex_segment(ptr, start, i, size)
+        finish_complex_segment(ptr, start, i, size)
       elsif b == '.'.ord && pos &+ 1 < size && ptr[pos &+ 1] == '.'.ord
         start = pos
         i = pos &+ 2
         while i < size && table[ptr[i]] == 1_u8
           i &+= 1
         end
-        return finish_complex_segment(ptr, start, i, size)
+        finish_complex_segment(ptr, start, i, size)
       elsif b == '{'.ord
         start = pos
         i = pos &+ 1
@@ -1296,9 +1296,9 @@ module Pathological
           i &+= 1
         end
         return {0, 0, 0, 0_u8} if depth != 0 || in_str
-        return finish_complex_segment(ptr, start, i, size)
+        finish_complex_segment(ptr, start, i, size)
       else
-        return {0, 0, 0, 0_u8}
+        {0, 0, 0, 0_u8}
       end
     end
 

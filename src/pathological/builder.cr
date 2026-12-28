@@ -28,48 +28,48 @@ module Pathological
         Expr.new(ComparisonExpression.new(@ast, "==", other.ast))
       end
 
-      def ==(val : ParamValue) : Expr
-        Expr.new(ComparisonExpression.new(@ast, "==", Builder.literal(val)))
+      def ==(other : ParamValue) : Expr
+        Expr.new(ComparisonExpression.new(@ast, "==", Builder.literal(other)))
       end
 
       def !=(other : Expr) : Expr
         Expr.new(ComparisonExpression.new(@ast, "!=", other.ast))
       end
 
-      def !=(val : ParamValue) : Expr
-        Expr.new(ComparisonExpression.new(@ast, "!=", Builder.literal(val)))
+      def !=(other : ParamValue) : Expr
+        Expr.new(ComparisonExpression.new(@ast, "!=", Builder.literal(other)))
       end
 
       def <(other : Expr) : Expr
         Expr.new(ComparisonExpression.new(@ast, "<", other.ast))
       end
 
-      def <(val : Int32 | Int64 | Float64) : Expr
-        Expr.new(ComparisonExpression.new(@ast, "<", Builder.literal(val)))
+      def <(other : Int32 | Int64 | Float64) : Expr
+        Expr.new(ComparisonExpression.new(@ast, "<", Builder.literal(other)))
       end
 
       def <=(other : Expr) : Expr
         Expr.new(ComparisonExpression.new(@ast, "<=", other.ast))
       end
 
-      def <=(val : Int32 | Int64 | Float64) : Expr
-        Expr.new(ComparisonExpression.new(@ast, "<=", Builder.literal(val)))
+      def <=(other : Int32 | Int64 | Float64) : Expr
+        Expr.new(ComparisonExpression.new(@ast, "<=", Builder.literal(other)))
       end
 
       def >(other : Expr) : Expr
         Expr.new(ComparisonExpression.new(@ast, ">", other.ast))
       end
 
-      def >(val : Int32 | Int64 | Float64) : Expr
-        Expr.new(ComparisonExpression.new(@ast, ">", Builder.literal(val)))
+      def >(other : Int32 | Int64 | Float64) : Expr
+        Expr.new(ComparisonExpression.new(@ast, ">", Builder.literal(other)))
       end
 
       def >=(other : Expr) : Expr
         Expr.new(ComparisonExpression.new(@ast, ">=", other.ast))
       end
 
-      def >=(val : Int32 | Int64 | Float64) : Expr
-        Expr.new(ComparisonExpression.new(@ast, ">=", Builder.literal(val)))
+      def >=(other : Int32 | Int64 | Float64) : Expr
+        Expr.new(ComparisonExpression.new(@ast, ">=", Builder.literal(other)))
       end
 
       def &(other : Expr) : Expr

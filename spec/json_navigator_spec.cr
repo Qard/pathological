@@ -115,7 +115,7 @@ describe Pathological::JsonNavigator do
       navigator.navigate("friends[*].name")
       array = navigator.current_value.as_a
       array.size.should eq(3)
-      array.map(&.as_s).sort.should eq(["Alice", "Bob", "Carol"])
+      array.map(&.as_s).sort!.should eq(["Alice", "Bob", "Carol"])
     end
 
     it "raises WrongTypeError for wildcard access on objects" do
@@ -158,7 +158,7 @@ describe Pathological::JsonNavigator do
 
       navigator.navigate("..name")
       array = navigator.current_value.as_a
-      names = array.map(&.as_s).sort
+      names = array.map(&.as_s).sort!
       names.should eq(["Alice", "Bob", "Carol", "John Doe"])
     end
 
@@ -179,7 +179,7 @@ describe Pathological::JsonNavigator do
 
       navigator.navigate("..settings.theme")
       array = navigator.current_value.as_a
-      themes = array.map(&.as_s).sort
+      themes = array.map(&.as_s).sort!
       themes.should eq(["auto", "dark", "light"])
     end
 
@@ -197,7 +197,7 @@ describe Pathological::JsonNavigator do
 
       navigator.navigate("..teams[0].name")
       array = navigator.current_value.as_a
-      first_teams = array.map(&.as_s).sort
+      first_teams = array.map(&.as_s).sort!
       first_teams.should eq(["Backend", "UX"])
     end
 
@@ -224,7 +224,7 @@ describe Pathological::JsonNavigator do
 
       navigator.navigate("..employees[*].name")
       array = navigator.current_value.as_a
-      all_names = array.map(&.as_s).sort
+      all_names = array.map(&.as_s).sort!
       all_names.should eq(["Alice", "Bob", "Carol", "Dave", "Eve"])
     end
 
@@ -251,7 +251,7 @@ describe Pathological::JsonNavigator do
       navigator.navigate("friends[?(@.age < 27 || @.age > 31)]")
       array = navigator.current_value.as_a
       array.size.should eq(2)
-      names = array.map(&.["name"].as_s).sort
+      names = array.map(&.["name"].as_s).sort!
       names.should eq(["Bob", "Carol"])
     end
 
@@ -272,7 +272,7 @@ describe Pathological::JsonNavigator do
       navigator.navigate("users[?(@.profile.settings.theme == \"dark\")]")
       array = navigator.current_value.as_a
       array.size.should eq(2)
-      names = array.map(&.["name"].as_s).sort
+      names = array.map(&.["name"].as_s).sort!
       names.should eq(["Alice", "Carol"])
     end
 
@@ -317,7 +317,7 @@ describe Pathological::JsonNavigator do
       navigator.navigate("friends[?(!(@.age > 30))]")
       array = navigator.current_value.as_a
       array.size.should eq(2)
-      names = array.map(&.["name"].as_s).sort
+      names = array.map(&.["name"].as_s).sort!
       names.should eq(["Alice", "Carol"])
 
       # Test inequality operator
@@ -325,7 +325,7 @@ describe Pathological::JsonNavigator do
       navigator.navigate("friends[?(@.age != 32)]")
       array = navigator.current_value.as_a
       array.size.should eq(2)
-      names = array.map(&.["name"].as_s).sort
+      names = array.map(&.["name"].as_s).sort!
       names.should eq(["Alice", "Carol"])
     end
 
@@ -435,6 +435,8 @@ describe Pathological::JsonNavigator do
       # Construct fields from different nested paths
       navigator.navigate("friends[0].{name,age}")
       first_friend = navigator.current_value.as_h
+      first_friend["name"].as_s.should eq("Alice")
+      first_friend["age"].as_i.should eq(28)
 
       navigator.reset
       # Test complex path construction
@@ -551,7 +553,7 @@ describe Pathological::JsonNavigator do
       navigator.navigate("items")
       array = navigator.current_value.as_a
       array.size.should eq(3)
-      array.each { |item| item.should be_a(JSON::Any) }
+      array.each(&.should(be_a(JSON::Any)))
     end
 
     it "doesn't overwrite existing paths" do

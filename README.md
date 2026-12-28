@@ -78,7 +78,8 @@ encoded = Pathological::EncodedPath.try_parse(safe_plan.to_bytes).not_nil! # zer
    ```yaml
    dependencies:
      pathological:
-       github: stephenbelanger/pathological
+       github: Qard/pathological
+       version: ~> 1.0
    ```
 
 2. Run `shards install`
@@ -338,7 +339,7 @@ crystal spec
 
 ## Contributing
 
-1. Fork it (<https://github.com/stephenbelanger/pathological/fork>)
+1. Fork it (<https://github.com/Qard/pathological/fork>)
 2. Create your feature branch (`git checkout -b my-new-feature`)
 3. Commit your changes (`git commit -am 'Add some feature'`)
 4. Push to the branch (`git push origin my-new-feature`)
@@ -350,4 +351,4 @@ MIT License. See LICENSE file for details.
 
 ## Contributors
 
-- [Stephen Belanger](https://github.com/stephenbelanger) - creator and maintainer
+- [Stephen Belanger](https://github.com/Qard) - creator and maintainer

@@ -1,0 +1,16 @@
+# Ameba configuration for pathological.
+# Parser, binary codec, and 4-tier cache hot paths use tight imperative loops and
+# pointer-level code where cyclomatic complexity and explicit `not_nil!` checks are
+# intentional.
+
+Metrics/CyclomaticComplexity:
+  Enabled: false
+
+Lint/NotNil:
+  Enabled: false
+
+Naming/AccessorMethodName:
+  Enabled: false
+
+Naming/BlockParameterName:
+  Enabled: false

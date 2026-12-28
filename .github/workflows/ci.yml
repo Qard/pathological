@@ -8,16 +8,24 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        crystal: ["1.17.1", "latest"]
     steps:
       - uses: actions/checkout@v4
       - uses: crystal-lang/install-crystal@v1
         with:
-          crystal: latest
+          crystal: ${{ matrix.crystal }}
       - name: Check formatting
+        if: matrix.crystal == 'latest'
         run: crystal tool format --check src/ spec/ examples/ benchmarks/
+      - name: Check docs generation
+        if: matrix.crystal == 'latest'
+        run: crystal docs -o /tmp/docs && rm -rf /tmp/docs
       - name: Run specs
         run: crystal spec
       - name: Run specs (execution_context)
+        if: matrix.crystal == 'latest'
         run: crystal spec -Dexecution_context
       - name: Run examples
         run: |

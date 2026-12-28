@@ -12,7 +12,7 @@ require "./pathological/navigator"
 require "./pathological/json_navigator"
 
 module Pathological
-  VERSION = "0.2.0"
+  VERSION = "1.0.0"
 
   def self.parse(path : String, max_segments : Int32? = nil) : Array(PathSegment)
     PathParser.parse(path, max_segments)

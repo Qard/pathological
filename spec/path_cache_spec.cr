@@ -88,6 +88,7 @@ describe Pathological::PathCache do
     a = cache.parse(hot)
     b = cache.parse(hot)
     c = cache.parse(hot)
+    a.size.should eq(4)
     c.should be(b)
     cache.whole_path_hits.get.should be >= 1_i64
   end

@@ -91,7 +91,7 @@ puts "Hobbies [1:3]: #{hobbies_slice.map(&.as_s).join(", ")}"
 navigator.reset
 navigator.navigate("friends[:2]")
 first_two_friends = navigator.current_value.as_a
-puts "First two friends: #{first_two_friends.map { |f| f["name"].as_s }.join(", ")}"
+puts "First two friends: #{first_two_friends.map(&.["name"].as_s).join(", ")}"
 puts
 
 # Wildcard access
@@ -102,10 +102,9 @@ all_hobbies = navigator.current_value.as_a
 puts "All hobbies: #{all_hobbies.map(&.as_s).join(", ")}"
 
 navigator.reset
-# Note: wildcard access after navigate works differently now
-# We navigate to friends, then use wildcard to select all, then navigate to name
-# This is more complex in the new architecture, so let's skip this advanced example
-puts "Wildcard navigation is more complex in the new architecture"
+navigator.navigate("friends[*].name")
+friend_names = navigator.current_value.as_a
+puts "All friend names: #{friend_names.map(&.as_s).join(", ")}"
 puts
 
 # Recursive descent

@@ -1,5 +1,7 @@
 name: pathological
-version: 0.2.0
+version: 1.0.0
+description: |
+  High-throughput JSONPath/JQ-like path parser, abstract navigator, and serializable binary Path IR for Crystal.
 
 authors:
   - Stephen Belanger <admin@stephenbelanger.com>
