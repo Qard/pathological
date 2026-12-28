@@ -177,7 +177,7 @@ end
 begin
   navigator.reset
   navigator.navigate("name")
-  navigator.handle_index_access(0)  # Trying to index a string
+  navigator.handle_index_access(0) # Trying to index a string
 rescue ex : Pathological::WrongTypeError
   puts "WrongTypeError: #{ex.message}"
 rescue

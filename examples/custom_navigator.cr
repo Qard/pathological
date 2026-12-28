@@ -7,16 +7,16 @@ struct User
   property name : String
   property age : Int32
   property profile : Profile?
-  
+
   def initialize(@name : String, @age : Int32, @profile : Profile? = nil)
   end
 end
 
 struct Profile
   property bio : String
-  property settings : Hash(String, String)
-  
-  def initialize(@bio : String, @settings = {} of String => String)
+  property settings : Hash(String, CustomValue)
+
+  def initialize(@bio : String, @settings : Hash(String, CustomValue) = {} of String => CustomValue)
   end
 end
 
@@ -27,16 +27,16 @@ alias CustomValue = User | Profile | String | Int32 | Array(CustomValue) | Hash(
 class CustomNavigator < Pathological::Navigator
   # The current position in the data structure
   @current : CustomValue
-  
+
   def initialize(@root : CustomValue)
     @current = @root
   end
-  
+
   # Reset to root position
   def reset
     @current = @root
   end
-  
+
   # Get the current value
   def current_value : CustomValue
     @current
@@ -120,11 +120,11 @@ class CustomNavigator < Pathological::Navigator
       start_idx = start_index || 0
       start_idx = start_idx < 0 ? size + start_idx : start_idx
       start_idx = Math.max(0, start_idx)
-      
+
       end_idx = end_index || size
       end_idx = end_idx < 0 ? size + end_idx : end_idx
       end_idx = Math.min(size, end_idx)
-      
+
       if start_idx >= end_idx
         @current = [] of CustomValue
       else
@@ -236,7 +236,10 @@ puts "=== Custom Navigator Example ==="
 puts
 
 # Create sample data
-profile = Profile.new("Software developer who loves Crystal", {"theme" => "dark", "notifications" => "enabled"})
+profile = Profile.new(
+  "Software developer who loves Crystal",
+  {"theme" => "dark".as(CustomValue), "notifications" => "enabled".as(CustomValue)},
+)
 user = User.new("Alice Johnson", 28, profile)
 
 # Create navigator
@@ -253,7 +256,7 @@ puts
 
 puts "2. Nested property access:"
 navigator.reset
-navigator.navigate("profile.bio") 
+navigator.navigate("profile.bio")
 puts "Bio: #{navigator.current_value}"
 
 navigator.reset
@@ -271,7 +274,7 @@ puts "Has email? #{navigator.path_exists?("email")}"
 navigator.reset
 puts "Has profile? #{navigator.path_exists?("profile")}"
 
-navigator.reset  
+navigator.reset
 puts "Has profile bio? #{navigator.path_exists?("profile.bio")}"
 puts
 
@@ -303,7 +306,7 @@ end
 begin
   navigator.reset
   navigator.navigate("name")
-  navigator.handle_index_access(0)  # Trying to index a string
+  navigator.handle_index_access(0) # Trying to index a string
 rescue ex : Pathological::WrongTypeError
   puts "WrongTypeError: #{ex.message}"
 end

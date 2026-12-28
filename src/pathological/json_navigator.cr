@@ -6,26 +6,38 @@ module Pathological
   class JsonNavigator < Navigator
     # The current position in the JSON structure
     @current : JSON::Any
-    
-    def initialize(@root : JSON::Any)
+
+    def initialize(@root : JSON::Any, @path_cache : PathCache? = nil)
       @current = @root
     end
-    
+
+    # Fast-path string navigation: uses `path_cache` when configured, or zero-segment
+    # `DottedPath` traversal for simple dotted paths without allocating an AST.
+    def navigate(path : String) : Nil
+      if cache = @path_cache
+        navigate(cache.parse(path))
+      elsif dp = DottedPath.try_parse(path)
+        navigate(dp)
+      else
+        navigate(PathParser.parse(path))
+      end
+    end
+
     # Reset to root position
     def reset
       @current = @root
     end
-    
+
     # Get the current value
     def current_value : JSON::Any
       @current
     end
+
     def handle_key_access(key : String) : Bool
-      case @current.raw
+      case raw = @current.raw
       when Hash
-        hash = @current.as_h
-        if hash.has_key?(key)
-          @current = hash[key]
+        if val = raw[key]?
+          @current = val
           true
         else
           false
@@ -41,7 +53,7 @@ module Pathological
         array = @current.as_a
         # Handle negative indices
         actual_index = index < 0 ? array.size + index : index
-        
+
         if actual_index < 0 || actual_index >= array.size
           false
         else
@@ -68,16 +80,16 @@ module Pathological
       when Array
         array = @current.as_a
         size = array.size
-        
+
         # Calculate actual indices
         start_idx = start_index || 0
         start_idx = start_idx < 0 ? size + start_idx : start_idx
         start_idx = Math.max(0, start_idx)
-        
+
         end_idx = end_index || size
         end_idx = end_idx < 0 ? size + end_idx : end_idx
         end_idx = Math.min(size, end_idx)
-        
+
         # Update current to the sliced array
         if start_idx >= end_idx
           @current = JSON::Any.new([] of JSON::Any)
@@ -99,13 +111,18 @@ module Pathological
     end
 
     def handle_filter_access(filter_expression : FilterExpression) : Bool
-      case @current.raw
+      handle_filter_access_with_params(filter_expression, EMPTY_PARAMS)
+    end
+
+    protected def handle_filter_access_with_params(
+      filter_expression : FilterExpression,
+      params : Indexable(ParamValue),
+    ) : Bool
+      case raw = @current.raw
       when Array
-        array = @current.as_a
-        filtered = array.select do |item|
-          # Create a sub-navigator for this array element
-          sub_nav = JsonNavigator.new(item)
-          evaluate_filter_ast(sub_nav, filter_expression)
+        filtered = Array(JSON::Any).new
+        raw.each do |item|
+          filtered << item if evaluate_filter_ast(item, filter_expression, params)
         end
         @current = JSON::Any.new(filtered)
         true
@@ -115,19 +132,20 @@ module Pathological
     end
 
     def ensure_key_exists(key : String, create_arrays : Bool) : Bool
-      case @current.raw
+      case raw = @current.raw
       when Hash
-        hash = @current.as_h
-        unless hash.has_key?(key)
-          # Create new empty hash by default, or array if key looks numeric and create_arrays is true
-          new_value = if create_arrays && key =~ /^\d+$/
-            JSON::Any.new([] of JSON::Any)
-          else
-            JSON::Any.new({} of String => JSON::Any)
-          end
-          hash[key] = new_value
+        if existing = raw[key]?
+          @current = existing
+          return true
         end
-        @current = hash[key]
+        # Create new empty hash by default, or array if key looks numeric and create_arrays is true
+        new_value = if create_arrays && !key.empty? && key.each_byte.all? { |b| b >= '0'.ord && b <= '9'.ord }
+                      JSON::Any.new([] of JSON::Any)
+                    else
+                      JSON::Any.new({} of String => JSON::Any)
+                    end
+        raw[key] = new_value
+        @current = new_value
         true
       else
         raise WrongTypeError.new("", "", "Hash", get_type_name)
@@ -138,12 +156,12 @@ module Pathological
       case @current.raw
       when Array
         array = @current.as_a
-        
+
         # Extend array if necessary
         while array.size <= index
           array << JSON::Any.new({} of String => JSON::Any)
         end
-        
+
         @current = array[index]
         true
       else
@@ -210,11 +228,11 @@ module Pathological
       when Array
         array = @current.as_a
         results = [] of JSON::Any
-        
+
         array.each do |element|
           # Save our current state
           saved_state = @current
-          
+
           begin
             # Set current to this element and navigate through remaining segments
             @current = element
@@ -229,7 +247,7 @@ module Pathological
             @current = saved_state
           end
         end
-        
+
         # Set current to the collected results
         @current = JSON::Any.new(results)
       else
@@ -242,16 +260,16 @@ module Pathological
       when Array
         array = @current.as_a
         results = [] of JSON::Any
-        
+
         array.each do |element|
           # Save our current state
           saved_state = @current
-          
+
           begin
             # Set current to this element and navigate through remaining segments
             @current = element
             navigate(remaining_segments)
-            
+
             # Collect the result - flatten arrays to avoid nested structure
             case @current.raw
             when Array
@@ -268,7 +286,7 @@ module Pathological
             @current = saved_state
           end
         end
-        
+
         # Set current to the flattened results
         @current = JSON::Any.new(results)
       else
@@ -276,75 +294,143 @@ module Pathological
       end
     end
 
-    # Evaluate filter expression AST against a sub-navigator
-    private def evaluate_filter_ast(nav : JsonNavigator, expr : FilterExpression) : Bool
+    # Evaluate filter expression AST directly against a `JSON::Any` item without
+    # allocating a sub-navigator per array element.
+    private def evaluate_filter_ast(item : JSON::Any, expr : FilterExpression, params : Indexable(ParamValue)) : Bool
       case expr
       when PathExpression
-        # Check if the path exists in the sub-navigator
-        nav.path_exists?(expr.path_segments)
+        val = resolve_filter_path(item, expr, params)
+        !val.nil? && !val.raw.nil?
       when ComparisonExpression
-        # Evaluate both sides and compare
-        left_val = evaluate_expression_value(nav, expr.left)
-        right_val = evaluate_expression_value(nav, expr.right)
+        left_val = evaluate_expression_value(item, expr.left, params)
+        right_val = evaluate_expression_value(item, expr.right, params)
         compare_values(left_val, expr.operator, right_val)
       when LogicalExpression
         case expr.operator
         when "&&"
-          expr.operands.all? { |operand| evaluate_filter_ast(nav, operand) }
+          return false unless evaluate_filter_ast(item, expr.left, params)
+          if right = expr.right
+            evaluate_filter_ast(item, right, params)
+          else
+            true
+          end
         when "||"
-          expr.operands.any? { |operand| evaluate_filter_ast(nav, operand) }
+          return true if evaluate_filter_ast(item, expr.left, params)
+          if right = expr.right
+            evaluate_filter_ast(item, right, params)
+          else
+            false
+          end
         when "!"
-          !evaluate_filter_ast(nav, expr.operands.first)
+          !evaluate_filter_ast(item, expr.left, params)
         else
           false
         end
       when LiteralExpression
-        # Literals in boolean context - truthy if not nil/false
         case expr.value
         when Nil, false
           false
         else
           true
         end
+      when ParamExpression
+        case params[expr.slot]
+        when Nil, false
+          false
+        else
+          true
+        end
       when FunctionExpression
-        evaluate_function(nav, expr.name, expr.arguments)
+        evaluate_function(item, expr.name, expr.arguments, params)
       else
         false
       end
     end
 
+    # Fast path for resolving a `PathExpression` on `item`:
+    # single-key (`@.age`) and simple multi-key/index paths avoid sub-navigators
+    # and exception handling entirely.
+    private def resolve_filter_path(item : JSON::Any, expr : PathExpression, params : Indexable(ParamValue)) : JSON::Any?
+      if key = expr.single_key
+        raw = item.raw
+        return raw.is_a?(Hash) ? raw[key]? : nil
+      end
+
+      segs = expr.path_segments
+      cur = item
+      i = 0
+      n = segs.size
+      while i < n
+        seg = segs.unsafe_fetch(i)
+        case seg
+        when KeySegment
+          raw = cur.raw
+          return nil unless raw.is_a?(Hash)
+          nxt = raw[seg.key]?
+          return nil unless nxt
+          cur = nxt
+        when ParamKeySegment
+          raw = cur.raw
+          return nil unless raw.is_a?(Hash)
+          key = params[seg.slot].as?(String) || return nil
+          nxt = raw[key]?
+          return nil unless nxt
+          cur = nxt
+        when IndexSegment
+          raw = cur.raw
+          return nil unless raw.is_a?(Array)
+          idx = seg.index < 0 ? raw.size + seg.index : seg.index
+          return nil if idx < 0 || idx >= raw.size
+          cur = raw.unsafe_fetch(idx)
+        when ParamIndexSegment
+          raw = cur.raw
+          return nil unless raw.is_a?(Array)
+          pidx = Plan.extract_index_param(params, seg.slot)
+          idx = pidx < 0 ? raw.size + pidx : pidx
+          return nil if idx < 0 || idx >= raw.size
+          cur = raw.unsafe_fetch(idx)
+        else
+          # Complex segment (wildcard, slice, recursive, nested filter)
+          saved = @current
+          begin
+            @current = cur
+            navigate(Plan.from_segments(segs[i..-1]), params)
+            return @current
+          rescue
+            return nil
+          ensure
+            @current = saved
+          end
+        end
+        i &+= 1
+      end
+      cur
+    end
+
     # Extract the actual value from an expression for comparison
-    private def evaluate_expression_value(nav : JsonNavigator, expr : FilterExpression)
+    private def evaluate_expression_value(item : JSON::Any, expr : FilterExpression, params : Indexable(ParamValue)) : JSON::Any?
       case expr
       when PathExpression
-        # Navigate to the path and get the current value
-        saved_state = nav.save_state
-        begin
-          nav.navigate(expr.path_segments)
-          nav.current_value
-        rescue
-          nil
-        ensure
-          nav.restore_state(saved_state)
-        end
+        resolve_filter_path(item, expr, params)
       when LiteralExpression
-        # Convert literal to JSON::Any for consistent comparison
-        case val = expr.value
-        when String
-          JSON::Any.new(val)
-        when Int32
-          JSON::Any.new(val.to_i64)
-        when Float64
-          JSON::Any.new(val)
-        when Bool
-          JSON::Any.new(val)
-        when Nil
-          JSON::Any.new(nil)
-        else
-          JSON::Any.new(nil)
-        end
+        param_to_json(expr.value)
+      when ParamExpression
+        param_to_json(params[expr.slot])
       else
         JSON::Any.new(nil)
+      end
+    end
+
+    @[AlwaysInline]
+    private def param_to_json(val : ParamValue) : JSON::Any
+      case val
+      when String  then JSON::Any.new(val)
+      when Int32   then JSON::Any.new(val.to_i64)
+      when Int64   then JSON::Any.new(val)
+      when Float64 then JSON::Any.new(val)
+      when Bool    then JSON::Any.new(val)
+      when Nil     then JSON::Any.new(nil)
+      else              JSON::Any.new(nil)
       end
     end
 
@@ -395,7 +481,7 @@ module Pathological
     private def compare_numbers(left : JSON::Any, operator : String, right : JSON::Any) : Bool
       left_num = extract_number(left)
       right_num = extract_number(right)
-      
+
       return false if left_num.nil? || right_num.nil?
 
       case operator
@@ -432,70 +518,33 @@ module Pathological
     end
 
     # Evaluate built-in filter functions
-    private def evaluate_function(nav : JsonNavigator, name : String, arguments : Array(FilterExpression)) : Bool
+    private def evaluate_function(item : JSON::Any, name : String, arguments : Array(FilterExpression), params : Indexable(ParamValue)) : Bool
+      return false if arguments.empty?
+      path_expr = arguments.first
+      return false unless path_expr.is_a?(PathExpression)
+
       case name
       when "exists"
-        return false if arguments.empty?
-        path_expr = arguments.first
-        return false unless path_expr.is_a?(PathExpression)
-        nav.path_exists?(path_expr.path_segments)
+        val = resolve_filter_path(item, path_expr, params)
+        !val.nil? && !val.raw.nil?
       when "length"
-        return false if arguments.empty?
-        path_expr = arguments.first
-        return false unless path_expr.is_a?(PathExpression)
-        
-        saved_state = nav.save_state
-        begin
-          nav.navigate(path_expr.path_segments)
-          case nav.current_value.raw
-          when Array
-            nav.current_value.as_a.size > 0
-          when String
-            nav.current_value.as_s.size > 0
-          else
-            false
-          end
-        rescue
-          false
-        ensure
-          nav.restore_state(saved_state)
+        val = resolve_filter_path(item, path_expr, params)
+        return false unless val
+        case raw = val.raw
+        when Array  then raw.size > 0
+        when String then raw.size > 0
+        else             false
         end
       when "type"
-        return false if arguments.empty?
-        path_expr = arguments.first
-        return false unless path_expr.is_a?(PathExpression)
-        
-        saved_state = nav.save_state
-        begin
-          nav.navigate(path_expr.path_segments)
-          true # If navigation succeeds, the type exists
-        rescue
-          false
-        ensure
-          nav.restore_state(saved_state)
-        end
+        !resolve_filter_path(item, path_expr, params).nil?
       when "empty"
-        return false if arguments.empty?
-        path_expr = arguments.first
-        return false unless path_expr.is_a?(PathExpression)
-        
-        saved_state = nav.save_state
-        begin
-          nav.navigate(path_expr.path_segments)
-          case nav.current_value.raw
-          when Array
-            nav.current_value.as_a.empty?
-          when String
-            nav.current_value.as_s.empty?
-          when Hash
-            nav.current_value.as_h.empty?
-          else
-            false
-          end
-        rescue
-          true # If path doesn't exist, consider it empty
-        ensure
-          nav.restore_state(saved_state)
+        val = resolve_filter_path(item, path_expr, params)
+        return true unless val
+        case raw = val.raw
+        when Array  then raw.empty?
+        when String then raw.empty?
+        when Hash   then raw.empty?
+        else             false
         end
       else
         false # Unknown function
@@ -508,7 +557,7 @@ module Pathological
         # Create new hash with selected fields
         result = {} of String => JSON::Any
         original = @current.as_h
-        
+
         fields.each do |field|
           if field.source_path.nil?
             # Simple key selection - use output_key as the source key
@@ -530,7 +579,7 @@ module Pathological
             end
           end
         end
-        
+
         @current = JSON::Any.new(result)
         true
       when Array

@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "description": "Cross-language conformance test vectors for Pathological Binary Path IR v1 (see IR_SPEC.md).",
+  "valid": [
+    {
+      "name": "root_path",
+      "path": ".",
+      "hex": "50491100",
+      "key_only": true,
+      "has_params": false,
+      "has_complex": false,
+      "param_count": 0
+    },
+    {
+      "name": "simple_dotted_keys",
+      "path": "user.profile.name",
+      "hex": "50491103010475736572010770726f66696c6501046e616d65",
+      "key_only": true,
+      "has_params": false,
+      "has_complex": false,
+      "param_count": 0
+    },
+    {
+      "name": "index_wildcard_slice",
+      "path": "users[-1].items[*][1:3]",
+      "hex": "5049140501057573657273020101056974656d730304030206",
+      "key_only": false,
+      "has_params": false,
+      "has_complex": true,
+      "param_count": 0
+    },
+    {
+      "name": "parameterized_filter_query",
+      "path": "sessions.$0.cart[?(@.qty > $1 && @.active == true)].sku",
+      "hex": "5049160502010873657373696f6e7308000104636172740630241001010371747917012010010106616374697665130103736b75",
+      "key_only": false,
+      "has_params": true,
+      "has_complex": true,
+      "param_count": 2
+    },
+    {
+      "name": "builtin_func_and_recursive_descent",
+      "path": "..orders[?(exists(@.coupon))]",
+      "hex": "504914020501066f72646572730640010110010106636f75706f6e",
+      "key_only": false,
+      "has_params": false,
+      "has_complex": true,
+      "param_count": 0
+    },
+    {
+      "name": "param_key_and_param_index",
+      "path": "tenants.$0.users[$1].name",
+      "hex": "5049120502010774656e616e7473080001057573657273090101046e616d65",
+      "key_only": false,
+      "has_params": true,
+      "has_complex": false,
+      "param_count": 2
+    },
+    {
+      "name": "arbitrary_utf8_keys_builder",
+      "path": null,
+      "keys": ["a.b[0]", "hello world", "café 🚀"],
+      "hex": "504911030106612e625b305d010b68656c6c6f20776f726c64010a636166c3a920f09f9a80",
+      "key_only": true,
+      "has_params": false,
+      "has_complex": false,
+      "param_count": 0
+    }
+  ],
+  "invalid": [
+    { "name": "empty_buffer", "hex": "" },
+    { "name": "truncated_header", "hex": "504911" },
+    { "name": "bad_magic", "hex": "00001100" },
+    { "name": "unsupported_version", "hex": "50492100" },
+    { "name": "reserved_flag_bit", "hex": "50491900" },
+    { "name": "key_only_with_has_params", "hex": "50491301010800" },
+    { "name": "key_only_with_has_complex", "hex": "5049150103" },
+    { "name": "non_key_in_key_only", "hex": "504911010200" },
+    { "name": "complex_without_flag", "hex": "5049100103" },
+    { "name": "param_without_flag", "hex": "504910010800" },
+    { "name": "zero_param_count", "hex": "50491201000800" },
+    { "name": "param_slot_out_of_range", "hex": "50491201010801" },
+    { "name": "overlong_varint", "hex": "5049118000" },
+    { "name": "forged_string_length", "hex": "5049110101ffffff0f" },
+    { "name": "forged_multi_select_count", "hex": "5049140107ffffff0f" },
+    { "name": "trailing_byte", "hex": "5049110000" },
+    { "name": "invalid_utf8", "hex": "504911010102fffe" },
+    { "name": "invalid_slice_bounds", "hex": "504914010404" },
+    { "name": "invalid_recursive_has_key", "hex": "504914010502" },
+    { "name": "unknown_segment_tag", "hex": "504914017f" },
+    { "name": "unknown_filter_tag", "hex": "50491401067f" },
+    { "name": "unknown_builtin_func", "hex": "5049140106409900" }
+  ]
+}

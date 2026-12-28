@@ -350,7 +350,7 @@ describe Pathological::JsonNavigator do
       navigator.navigate("friends.{name,age}")
       array = navigator.current_value.as_a
       array.size.should eq(3)
-      
+
       # Check first friend
       first_friend = array[0].as_h
       first_friend.size.should eq(2)
@@ -367,7 +367,7 @@ describe Pathological::JsonNavigator do
       navigator.navigate("friends[*].{name}")
       array = navigator.current_value.as_a
       array.size.should eq(3)
-      
+
       # Should return array of objects with just the name field
       names = array.map do |item|
         obj = item.as_h
@@ -393,7 +393,7 @@ describe Pathological::JsonNavigator do
       # Try to select both existing and non-existing fields
       navigator.navigate("address.{street,nonexistent,city}")
       result = navigator.current_value.as_h
-      result.size.should eq(2)  # Should only include existing fields
+      result.size.should eq(2) # Should only include existing fields
       result.has_key?("street").should be_true
       result.has_key?("city").should be_true
       result.has_key?("nonexistent").should be_false
@@ -408,8 +408,8 @@ describe Pathological::JsonNavigator do
       result.size.should eq(2)
       result.has_key?("road").should be_true
       result.has_key?("town").should be_true
-      result.has_key?("street").should be_false  # Original key shouldn't exist
-      result.has_key?("city").should be_false    # Original key shouldn't exist
+      result.has_key?("street").should be_false # Original key shouldn't exist
+      result.has_key?("city").should be_false   # Original key shouldn't exist
       result["road"].as_s.should eq("123 Main St")
       result["town"].as_s.should eq("Anytown")
     end
@@ -425,7 +425,7 @@ describe Pathological::JsonNavigator do
       result.has_key?("town").should be_true
       result.has_key?("country").should be_true
       result["street"].as_s.should eq("123 Main St")
-      result["town"].as_s.should eq("Anytown")      # Aliased field
+      result["town"].as_s.should eq("Anytown") # Aliased field
       result["country"].as_s.should eq("USA")
     end
 
@@ -435,7 +435,7 @@ describe Pathological::JsonNavigator do
       # Construct fields from different nested paths
       navigator.navigate("friends[0].{name,age}")
       first_friend = navigator.current_value.as_h
-      
+
       navigator.reset
       # Test complex path construction
       navigator.navigate("{userName:name,firstFriendName:friends[0].name,addressCity:address.city}")
@@ -453,7 +453,7 @@ describe Pathological::JsonNavigator do
       navigator.navigate("friends[*].{fullName:name,years:age}")
       array = navigator.current_value.as_a
       array.size.should eq(3)
-      
+
       first_friend = array[0].as_h
       first_friend.size.should eq(2)
       first_friend.has_key?("fullName").should be_true
@@ -481,13 +481,13 @@ describe Pathological::JsonNavigator do
 
       expect_raises(Pathological::WrongTypeError) do
         navigator.navigate("name")
-        navigator.handle_index_access(0)  # Trying to index a string
+        navigator.handle_index_access(0) # Trying to index a string
       end
 
       expect_raises(Pathological::WrongTypeError) do
         navigator.reset
         navigator.navigate("hobbies")
-        navigator.handle_key_access("length")  # Trying to access key on array
+        navigator.handle_key_access("length") # Trying to access key on array
       end
     end
   end
